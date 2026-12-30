@@ -1,0 +1,383 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VORTEX | WRONG DIMENSION</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;overflow:hidden;
+ background:#030510;color:white;
+ font-family:Arial,sans-serif;
+}
+canvas{display:block}
+#loading{
+ position:fixed;inset:0;z-index:10;
+ background:radial-gradient(circle,#17113c,#030510 75%);
+ display:flex;align-items:center;justify-content:center;
+ flex-direction:column;text-align:center;
+}
+.logo{
+ font-size:clamp(40px,12vw,75px);
+ font-weight:900;letter-spacing:10px;
+ color:white;text-shadow:0 0 25px #7b4dff;
+}
+.subtitle{letter-spacing:5px;color:#a9a5ff}
+.bar{
+ width:70%;max-width:350px;height:5px;
+ background:#25223c;margin-top:35px;border-radius:10px;
+ overflow:hidden;
+}
+#progress{
+ height:100%;width:0%;
+ background:linear-gradient(90deg,#633cff,#00d9ff);
+ box-shadow:0 0 15px #714dff;
+}
+#percent{margin-top:12px;color:#bcb9ff}
+#message{margin-top:20px;color:#aaa;font-size:12px;letter-spacing:2px}
+#hud{
+ position:fixed;inset:0;pointer-events:none;
+ display:none;
+}
+#brand{position:absolute;top:20px;left:20px;font-weight:bold;letter-spacing:4px}
+#location{position:absolute;top:48px;left:20px;font-size:11px;color:#aaa}
+#controls{
+ position:absolute;bottom:25px;left:20px;
+ width:125px;height:125px;border-radius:50%;
+ background:#ffffff16;border:1px solid #ffffff55;
+ pointer-events:auto;touch-action:none;
+}
+#stick{
+ position:absolute;width:48px;height:48px;
+ left:38px;top:38px;border-radius:50%;
+ background:#8e78ffbb;border:2px solid white;
+}
+#look{
+ position:absolute;right:0;bottom:0;
+ width:48%;height:55%;pointer-events:auto;
+ touch-action:none;
+}
+#hint{
+ position:absolute;bottom:165px;left:20px;
+ font-size:11px;color:#aaa;
+}
+#quality{
+ position:absolute;top:20px;right:20px;
+ font-size:11px;color:#b9adff;
+}
+</style>
+</head>
+
+<body>
+
+<div id="loading">
+ <div class="logo">VORTEX</div>
+ <div class="subtitle">WRONG DIMENSION</div>
+ <div class="bar"><div id="progress"></div></div>
+ <div id="percent">0%</div>
+ <div id="message">PREPARING YOUR UNIVERSE...</div>
+</div>
+
+<div id="hud">
+ <div id="brand">VORTEX</div>
+ <div id="location">DIMENSION 01 // UNKNOWN CITY</div>
+ <div id="quality">BUILD 0.1</div>
+ <div id="hint">LEFT: MOVE · RIGHT: LOOK</div>
+ <div id="controls"><div id="stick"></div></div>
+ <div id="look"></div>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050719);
+scene.fog = new THREE.FogExp2(0x080b20,0.012);
+
+const camera = new THREE.PerspectiveCamera(
+ 70,innerWidth/innerHeight,0.1,1000
+);
+camera.position.set(0,3,9);
+
+const renderer = new THREE.WebGLRenderer({
+ antialias:true,powerPreference:"high-performance"
+});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x879cff,0x101020,2));
+
+const moonLight=new THREE.DirectionalLight(0x9b9dff,3);
+moonLight.position.set(-10,20,10);
+moonLight.castShadow=true;
+scene.add(moonLight);
+
+const blueLight=new THREE.PointLight(0x145cff,30,60);
+blueLight.position.set(0,5,-12);
+scene.add(blueLight);
+
+const purpleLight=new THREE.PointLight(0x9b24ff,25,50);
+purpleLight.position.set(8,4,-15);
+scene.add(purpleLight);
+
+// Materials
+const roadMat=new THREE.MeshStandardMaterial({
+ color:0x151925,roughness:0.82
+});
+const buildingMat=new THREE.MeshStandardMaterial({
+ color:0x222d49,metalness:0.55,roughness:0.32
+});
+const groundMat=new THREE.MeshStandardMaterial({
+ color:0x18202b,roughness:0.95
+});
+
+// Ground
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(250,250),groundMat
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-0.1;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// Road
+const road=new THREE.Mesh(
+ new THREE.PlaneGeometry(14,200),roadMat
+);
+road.rotation.x=-Math.PI/2;
+road.position.y=-0.04;
+scene.add(road);
+
+// Road markings
+for(let z=-90;z<100;z+=12){
+ const mark=new THREE.Mesh(
+  new THREE.BoxGeometry(.18,.035,5),
+  new THREE.MeshBasicMaterial({color:0x8aaaff})
+ );
+ mark.position.set(0,.02,z);
+ scene.add(mark);
+}
+
+// Buildings
+function building(x,z,w,h,d){
+ const b=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),buildingMat
+ );
+ b.position.set(x,h/2,z);
+ b.castShadow=true;
+ b.receiveShadow=true;
+ scene.add(b);
+
+ const windows=new THREE.MeshStandardMaterial({
+  color:0x52aaff,emissive:0x164cbb,
+  emissiveIntensity:1.4,roughness:.25
+ });
+
+ for(let y=3;y<h-1;y+=3){
+  for(let xx=-w/2+1;xx<w/2-0.5;xx+=2){
+   const win=new THREE.Mesh(
+    new THREE.BoxGeometry(.8,1.2,.06),windows
+   );
+   win.position.set(x+xx,y,z-d/2-.04);
+   scene.add(win);
+  }
+ }
+}
+
+for(let i=0;i<9;i++){
+ const z=-i*13-5;
+ building(-13,z,8,15+(i%3)*7,8);
+ building(13,z,8,20+(i%4)*6,8);
+}
+
+// Portal
+const portal=new THREE.Group();
+portal.position.set(0,4,-25);
+scene.add(portal);
+
+const ring=new THREE.Mesh(
+ new THREE.TorusGeometry(3.2,.24,16,100),
+ new THREE.MeshStandardMaterial({
+  color:0x7044ff,emissive:0x541cff,
+  emissiveIntensity:3,metalness:.7,roughness:.2
+ })
+);
+portal.add(ring);
+
+const inner=new THREE.Mesh(
+ new THREE.CircleGeometry(3,64),
+ new THREE.MeshBasicMaterial({
+  color:0x21117b,transparent:true,opacity:.72,
+  side:THREE.DoubleSide
+ })
+);
+portal.add(inner);
+
+const portalCore=new THREE.PointLight(0x643dff,70,30);
+portalCore.position.z=1;
+portal.add(portalCore);
+
+// Stars
+const starGeometry=new THREE.BufferGeometry();
+const positions=[];
+for(let i=0;i<1500;i++){
+ positions.push(
+  (Math.random()-.5)*200,
+  Math.random()*100+5,
+  (Math.random()-.5)*200
+ );
+}
+starGeometry.setAttribute(
+ 'position',new THREE.Float32BufferAttribute(positions,3)
+);
+const stars=new THREE.Points(
+ starGeometry,
+ new THREE.PointsMaterial({
+  color:0xb7c9ff,size:.35,transparent:true
+ })
+);
+scene.add(stars);
+
+// Player placeholder
+const player=new THREE.Group();
+const body=new THREE.Mesh(
+ new THREE.CapsuleGeometry(.42,.9,5,10),
+ new THREE.MeshStandardMaterial({
+  color:0x303e62,roughness:.6
+ })
+);
+body.position.y=1;
+player.add(body);
+player.position.set(0,0,5);
+scene.add(player);
+
+// Mobile movement
+let moveX=0,moveY=0;
+let cameraYaw=0,cameraPitch=.15;
+let moving=false;
+const controls=document.getElementById('controls');
+const stick=document.getElementById('stick');
+
+controls.addEventListener('pointerdown',e=>{
+ moving=true;controls.setPointerCapture(e.pointerId);
+});
+controls.addEventListener('pointermove',e=>{
+ if(!moving)return;
+ const r=controls.getBoundingClientRect();
+ const dx=e.clientX-(r.left+r.width/2);
+ const dy=e.clientY-(r.top+r.height/2);
+ const length=Math.min(38,Math.hypot(dx,dy));
+ const angle=Math.atan2(dy,dx);
+ moveX=Math.cos(angle)*length/38;
+ moveY=Math.sin(angle)*length/38;
+ stick.style.left=(38+moveX*38)+'px';
+ stick.style.top=(38+moveY*38)+'px';
+});
+function stopMove(){
+ moving=false;moveX=0;moveY=0;
+ stick.style.left='38px';stick.style.top='38px';
+}
+controls.addEventListener('pointerup',stopMove);
+controls.addEventListener('pointercancel',stopMove);
+
+// Camera look
+const look=document.getElementById('look');
+let lastX=0,lastY=0;
+look.addEventListener('pointerdown',e=>{
+ lastX=e.clientX;lastY=e.clientY;
+ look.setPointerCapture(e.pointerId);
+});
+look.addEventListener('pointermove',e=>{
+ if(!e.buttons)return;
+ cameraYaw-=(e.clientX-lastX)*.004;
+ cameraPitch+=(e.clientY-lastY)*.003;
+ cameraPitch=Math.max(-.5,Math.min(.7,cameraPitch));
+ lastX=e.clientX;lastY=e.clientY;
+});
+
+// Keyboard controls
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+let loaded=false;
+let progress=0;
+const messages=[
+ 'PREPARING YOUR UNIVERSE...',
+ 'CONNECTING DIMENSIONS...',
+ 'BUILDING THE CITY...',
+ 'ACTIVATING PORTAL...',
+ 'WELCOME TO VORTEX...'
+];
+
+const timer=setInterval(()=>{
+ progress=Math.min(100,progress+4);
+ document.getElementById('progress').style.width=progress+'%';
+ document.getElementById('percent').textContent=progress+'%';
+ document.getElementById('message').textContent=
+ messages[Math.min(4,Math.floor(progress/25))];
+
+ if(progress>=100){
+  clearInterval(timer);
+  document.getElementById('loading').style.display='none';
+  document.getElementById('hud').style.display='block';
+  loaded=true;
+ }
+},100);
+
+// Game loop
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const t=clock.getElapsedTime();
+
+ portal.rotation.z=Math.sin(t*.6)*.08;
+ ring.rotation.z=t*.3;
+ inner.material.opacity=.55+Math.sin(t*2)*.15;
+ stars.rotation.y=t*.003;
+
+ if(loaded){
+  let forward=moveY;
+  let sideways=moveX;
+
+  if(keys.w||keys.arrowup)forward-=1;
+  if(keys.s||keys.arrowdown)forward+=1;
+  if(keys.a||keys.arrowleft)sideways-=1;
+  if(keys.d||keys.arrowright)sideways+=1;
+
+  const speed=8*clock.getDelta();
+  player.position.x+=sideways*speed;
+  player.position.z+=forward*speed;
+
+  camera.position.set(
+   player.position.x+Math.sin(cameraYaw)*9,
+   player.position.y+4+cameraPitch*5,
+   player.position.z+Math.cos(cameraYaw)*9
+  );
+  camera.lookAt(
+   player.position.x,player.position.y+1.5,
+   player.position.z
+  );
+ }
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
